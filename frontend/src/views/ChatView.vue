@@ -88,7 +88,7 @@ async function send(text) {
     messages.value.push(res.reply)
     suggestions.value = res.suggestions
     scrollToBottom()
-    voice.playVoice(res.reply.content)
+    voice.playVoice(res.reply.content, character.value.name)
   } catch (error) {
     typing.value = false
     showToast(error.message, '🌫️')

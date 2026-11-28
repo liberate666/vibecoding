@@ -1,0 +1,21 @@
+{
+  "name": "vibecoding",
+  "version": "1.0.0",
+  "description": "一个手账风格的 AI 社交陪伴与破冰练习网站：Vue 3 前端 + Node.js 后端。线上地址：https://37mfrw23l19nbpfwobm.traesite.cn",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/liberate666/vibecoding.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/liberate666/vibecoding/issues"
+  },
+  "homepage": "https://github.com/liberate666/vibecoding#readme"
+}

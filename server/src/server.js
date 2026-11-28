@@ -280,15 +280,22 @@ async function handleTts(req, res) {
   const text = String(body.text || '').trim().slice(0, 300)
   if (!text) return sendJson(res, 400, { error: '没有要朗读的内容' })
 
-  const audio = await tts.synthesize(text)
-  if (!audio) return sendJson(res, 503, { error: '语音合成暂不可用' })
+  const raw = String(body.character || '').trim()
+  const character =
+    characters.find((item) => String(item.id) === raw) ||
+    characters.find((item) => item.name === raw) ||
+    characters[0]
+
+  const result = await tts.synthesize(text, character.name)
+  if (!result) return sendJson(res, 503, { error: '语音合成暂不可用' })
 
   res.writeHead(200, {
     'Content-Type': 'audio/mpeg',
-    'Content-Length': audio.length,
+    'Content-Length': result.audio.length,
     'Cache-Control': 'public, max-age=86400',
+    'X-TTS-Engine': result.engine,
   })
-  res.end(audio)
+  res.end(result.audio)
 }
 
 async function handleChat(req, res, rawId) {
