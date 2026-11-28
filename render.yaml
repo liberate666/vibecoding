@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: paper-letter
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/ai/status/
+    autoDeploy: true
+    envVars:
+      - key: DEBUG
+        value: "0"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_BASE_URL
+        value: https://api.deepseek.com
+      - key: LLM_MODEL
+        value: deepseek-chat
+      - key: TTS_ENABLED
+        value: "1"
+      - key: TTS_PROVIDER
+        value: auto
+      - key: TTS_VOICE
+        value: zh-CN-XiaoxiaoNeural
