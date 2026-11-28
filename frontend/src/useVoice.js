@@ -149,20 +149,21 @@ export function useVoice({ onFinalText } = {}) {
     window.speechSynthesis.speak(utterance)
   }
 
-  async function playVoice(text) {
+  async function playVoice(text, character) {
     const speech = cleanText(text || '')
     if (!speech) return
     stopAudio()
+    const cacheKey = `${character || ''}|${speech}`
 
     try {
-      let url = audioCache.get(speech)
+      let url = audioCache.get(cacheKey)
       if (!url) {
-        const blob = await api.tts(speech)
+        const blob = await api.tts(speech, character)
         url = URL.createObjectURL(blob)
-        audioCache.set(speech, url)
+        audioCache.set(cacheKey, url)
         if (audioCache.size > 12) {
-          const [oldText, oldUrl] = audioCache.entries().next().value
-          audioCache.delete(oldText)
+          const [oldKey, oldUrl] = audioCache.entries().next().value
+          audioCache.delete(oldKey)
           URL.revokeObjectURL(oldUrl)
         }
       }

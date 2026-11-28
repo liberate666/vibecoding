@@ -32,12 +32,12 @@ export const api = {
   saveDiary: (payload) => post('/diaries/', payload),
   tasks: () => request('/tasks/'),
   completeTask: (id) => post(`/tasks/${id}/complete/`),
-  async tts(text) {
+  async tts(text, character) {
     const res = await fetch(`${BASE}/tts/`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, character }),
     })
     if (!res.ok) throw new Error('语音合成暂不可用')
     return res.blob()
