@@ -1,0 +1,13 @@
+{
+  "name": "paper-letter-server",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "纸间来信 Node.js 后端（零第三方依赖）",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js"
+  }
+}
