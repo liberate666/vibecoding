@@ -19,6 +19,7 @@ function post(path, body = {}) {
 
 export const api = {
   home: () => request('/home/'),
+  aiStatus: () => request('/ai/status/'),
   characters: () => request('/characters/'),
   chatHistory: (id) => request(`/chat/${id}/`),
   sendChat: (id, content) => post(`/chat/${id}/`, { content }),
@@ -31,4 +32,14 @@ export const api = {
   saveDiary: (payload) => post('/diaries/', payload),
   tasks: () => request('/tasks/'),
   completeTask: (id) => post(`/tasks/${id}/complete/`),
+  async tts(text) {
+    const res = await fetch(`${BASE}/tts/`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+    })
+    if (!res.ok) throw new Error('语音合成暂不可用')
+    return res.blob()
+  },
 }

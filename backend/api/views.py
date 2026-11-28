@@ -2,16 +2,17 @@ import json
 import random
 from datetime import timedelta
 
-from django.http import JsonResponse
+from django.conf import settings
+from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
+from . import llm, tts
 from .content import (
     SCENE_LABELS,
     SUGGESTIONS,
     evaluate_scene,
     generate_openings,
-    generate_reply,
 )
 from .models import (
     MOOD_LABELS,
@@ -175,6 +176,35 @@ def character_list(request):
     return JsonResponse({"characters": [character_dict(c) for c in Character.objects.all()]})
 
 
+def ai_status(request):
+    configured = llm.is_configured()
+    return JsonResponse(
+        {
+            "configured": configured,
+            "provider": "DeepSeek",
+            "model": settings.LLM_MODEL if configured else "",
+            "tts": tts.is_available(),
+        }
+    )
+
+
+@csrf_exempt
+def speech(request):
+    if request.method != "POST":
+        return JsonResponse({"error": "不支持的方法"}, status=405)
+    text = str(_body(request).get("text", "")).strip()[:300]
+    if not text:
+        return JsonResponse({"error": "没有要朗读的内容"}, status=400)
+
+    audio = tts.synthesize(text)
+    if not audio:
+        return JsonResponse({"error": "语音合成暂不可用"}, status=503)
+
+    response = HttpResponse(audio, content_type="audio/mpeg")
+    response["Cache-Control"] = "public, max-age=86400"
+    return response
+
+
 @csrf_exempt
 def chat(request, character_id):
     session_key = _session_key(request)
@@ -204,10 +234,17 @@ def chat(request, character_id):
         if len(content) > 500:
             content = content[:500]
 
+        history = list(
+            ChatMessage.objects.filter(
+                session_key=session_key, character=character
+            ).order_by("-id")[:10]
+        )
+        history.reverse()
+
         user_message = ChatMessage.objects.create(
             session_key=session_key, character=character, role="user", content=content
         )
-        reply_text, suggestions = generate_reply(character.name, content)
+        reply_text, engine = llm.reply(character, history, content)
         ai_message = ChatMessage.objects.create(
             session_key=session_key, character=character, role="ai", content=reply_text
         )
@@ -215,7 +252,8 @@ def chat(request, character_id):
             {
                 "user": {"role": "user", "content": user_message.content, "id": user_message.id},
                 "reply": {"role": "ai", "content": ai_message.content, "id": ai_message.id},
-                "suggestions": suggestions,
+                "suggestions": llm.suggestions(character),
+                "engine": engine,
             }
         )
 

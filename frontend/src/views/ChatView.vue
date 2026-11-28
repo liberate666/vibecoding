@@ -1,8 +1,9 @@
 <script setup>
-import { nextTick, onMounted, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api'
 import { showToast } from '../store'
+import { useVoice } from '../useVoice'
 
 const route = useRoute()
 const loading = ref(true)
@@ -13,6 +14,21 @@ const input = ref('')
 const sending = ref(false)
 const typing = ref(false)
 const chatBody = ref(null)
+const aiStatus = ref({ configured: false, provider: 'DeepSeek', model: '' })
+
+const voice = useVoice({ onFinalText: (text) => handleVoiceFinal(text) })
+const { sttSupported, listening, playing, interim, voiceError, autoSend } = voice
+
+watch(interim, (value) => {
+  if (listening.value) input.value = value
+})
+
+function handleVoiceFinal(text) {
+  input.value = text
+  if (voice.autoSend.value) {
+    send(text)
+  }
+}
 
 function scrollToBottom() {
   nextTick(() => {
@@ -40,11 +56,25 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
+
+  try {
+    aiStatus.value = await api.aiStatus()
+  } catch {
+    aiStatus.value = { configured: false, provider: 'DeepSeek', model: '' }
+  }
+})
+
+onBeforeUnmount(() => {
+  voice.stopListening()
+  voice.stopAudio()
 })
 
 async function send(text) {
   const content = (text ?? input.value).trim()
   if (!content || sending.value) return
+
+  if (listening.value) voice.stopListening()
+  voice.stopAudio()
 
   messages.value.push({ role: 'user', content })
   input.value = ''
@@ -58,6 +88,7 @@ async function send(text) {
     messages.value.push(res.reply)
     suggestions.value = res.suggestions
     scrollToBottom()
+    voice.playVoice(res.reply.content)
   } catch (error) {
     typing.value = false
     showToast(error.message, '🌫️')
@@ -87,8 +118,23 @@ function onEnter(event) {
       <p class="small-text" style="margin-top: 16px; line-height: 1.8">
         {{ character.description }}
       </p>
-      <p class="small-text" style="margin-top: 12px; border-top: 1px dashed rgba(62,57,53,.25); padding-top: 10px">
-        这是一个虚拟角色，正在用模拟的方式陪你聊天。
+      <p class="small-text engine-note">
+        <template v-if="aiStatus.configured">
+          已接入 {{ aiStatus.provider }} 大模型（{{ aiStatus.model }}），回复由模型实时生成。
+        </template>
+        <template v-else>
+          当前为本地模拟回复。在 backend/.env 配置 LLM_API_KEY 后会自动切换到 DeepSeek。
+        </template>
+        <br />
+        <template v-if="aiStatus.tts">
+          AI 回复会同时用温柔的声音念出。
+        </template>
+        <template v-else>
+          语音合成暂不可用，将回退到浏览器自带音色。
+        </template>
+      </p>
+      <p class="small-text" style="margin-top: 10px">
+        这是一个虚拟角色，对话只保存在当前浏览器会话中。
       </p>
     </aside>
 
@@ -100,7 +146,21 @@ function onEnter(event) {
           </div>
           <span>{{ character.name }} · {{ character.role }}</span>
         </div>
-        <span class="small-text">对话会保存在当前会话</span>
+        <div class="voice-tools">
+          <span class="engine-badge" :class="{ off: !aiStatus.configured }">
+            {{ aiStatus.configured ? aiStatus.provider : '本地模拟' }}
+          </span>
+          <span v-if="playing" class="voice-playing">正在说话</span>
+          <button
+            class="voice-toggle"
+            :class="{ active: autoSend }"
+            :disabled="!sttSupported"
+            title="说完后自动发送"
+            @click="voice.toggleAutoSend"
+          >
+            ⚡ 自动发送
+          </button>
+        </div>
       </div>
 
       <div ref="chatBody" class="chat-body">
@@ -124,6 +184,15 @@ function onEnter(event) {
       </div>
 
       <div class="chat-composer">
+        <div v-if="listening" class="listen-hint">
+          <span class="pulse-dot"></span>
+          正在听你说…… {{ autoSend ? '说完会自动寄出' : '说完后点「寄出」' }}
+        </div>
+        <div v-if="voiceError" class="voice-error">
+          {{ voiceError }}
+          <button class="link-btn" @click="voice.clearError">知道了</button>
+        </div>
+
         <div class="suggest-row">
           <button
             v-for="s in suggestions"
@@ -136,14 +205,29 @@ function onEnter(event) {
           </button>
         </div>
         <div class="composer-row">
+          <button
+            class="mic-btn"
+            :class="{ listening }"
+            :disabled="!sttSupported || sending"
+            :title="sttSupported ? '点一下开始说话，再点一下结束' : '当前浏览器不支持语音输入'"
+            @click="voice.toggleMic"
+          >
+            {{ listening ? '⏹' : '🎙' }}
+          </button>
           <textarea
             v-model="input"
-            placeholder="说点什么吧，哪怕只是「你好」……"
+            :placeholder="listening ? '正在听……' : '说点什么吧，也可以点麦克风说……'"
             maxlength="500"
             @keydown.enter.exact.prevent="onEnter"
           ></textarea>
           <button class="btn" :disabled="sending || !input.trim()" @click="send()">寄出</button>
         </div>
+        <p v-if="!sttSupported" class="small-text" style="margin: 8px 0 0">
+          当前浏览器不支持语音识别，建议使用 Chrome 或 Edge；文字聊天不受影响，语音回复仍会播放。
+        </p>
+        <p v-else class="small-text" style="margin: 8px 0 0">
+          语音识别需要允许麦克风权限，首次使用时浏览器会询问。AI 回复会自动用声音念出。
+        </p>
       </div>
     </section>
   </div>

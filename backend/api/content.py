@@ -151,6 +151,10 @@ def _detect(text: str) -> str:
     return "default"
 
 
+def suggestions_for(character_name: str):
+    return random.sample(SUGGESTIONS.get(character_name, SUGGESTIONS["小满"]), k=3)
+
+
 def generate_reply(character_name: str, text: str):
     voice = VOICES.get(character_name, VOICES["小满"])
     category = _detect(text)
@@ -158,10 +162,7 @@ def generate_reply(character_name: str, text: str):
     line = random.choice(pool)
     question = random.choice(QUESTIONS.get(character_name, QUESTIONS["小满"]))
     reply = line if line.rstrip().endswith(("？", "?")) else f"{line}{question}"
-    suggestions = random.sample(
-        SUGGESTIONS.get(character_name, SUGGESTIONS["小满"]), k=3
-    )
-    return reply, suggestions
+    return reply, suggestions_for(character_name)
 
 
 SCENE_LABELS = {
