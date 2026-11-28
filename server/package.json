@@ -1,16 +1,14 @@
 {
-  "name": "paper-letter-server",
+  "name": "server",
   "private": true,
-  "version": "1.0.0",
+  "version": "0.1.0",
   "type": "module",
-  "description": "纸间来信 Node.js 后端（零第三方依赖）",
-  "engines": {
-    "node": ">=20"
-  },
   "scripts": {
-    "start": "node src/server.js"
+    "dev": "node --watch index.js",
+    "start": "node index.js"
   },
   "dependencies": {
-    "msedge-tts": "^2.1.1"
+    "cors": "^2.8.5",
+    "express": "^4.21.2"
   }
 }

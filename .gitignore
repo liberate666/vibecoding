@@ -11,7 +11,14 @@ backend/frontend_dist/
 # Node
 frontend/node_modules/
 frontend/dist/
-server/node_modules/
+node_modules/
+dist/
+web/dist/
+
+# 本地数据与密钥
+server/data/
+.env
+*.log
 
 # Editor / OS
 .vscode/
